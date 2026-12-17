@@ -220,6 +220,9 @@ const ROUTES: &[Route] = &[
     route!(["device", "SER1", "delete", "--confirm"] => "DELETE" "/api/v1/device/SER1?confirm=true" as "/api/v1/device/{serial_number}"),
     route!(["archive", "SER2"] => "PATCH" "/api/v1/device/SER2/archive" as "/api/v1/device/{serial_number}/archive"),
     route!(["delete", "SER2", "--confirm"] => "DELETE" "/api/v1/device/SER2?confirm=true" as "/api/v1/device/{serial_number}"),
+    // A path argument stays one path segment
+    route!(["device", "../admin/orphans", "info"]
+        => "GET" "/api/v1/device/..%2Fadmin%2Forphans/info" as "/api/v1/device/{serial_number}/info"),
     // Fleet module reports
     route!(["module", "hardware", "--include-archived", "--limit", "50", "--offset", "5"]
         => "GET" "/api/v1/hardware?includeArchived=true&limit=50&offset=5" as "/api/v1/hardware"),
@@ -242,10 +245,79 @@ const ROUTES: &[Route] = &[
             "--limit", "10", "--offset", "0"]
         => "GET" "/api/v1/management/logs/munki?levels=error%2Cwarning&platform=macos&file=run.log&q=timed%20out&summary=true&maxLinesPerDevice=50&includeArchived=true&limit=10&offset=0"
         as "/api/v1/management/logs/{tool}"),
+    route!(["certificates", "--class", "actionable"]
+        => "GET" "/api/v1/security/certificates?search=&status=all&class=actionable" as "/api/v1/security/certificates"),
+    // System reports
+    route!(["system", "services", "--service", "ssh", "--application", "Zoom", "--service-name", "a,b", "--service-name", "c",
+            "--application-name", "Zoom", "--versions", "1.0", "--states", "running", "--startups", "auto",
+            "--freshness", "fresh", "--max-age-hours", "48", "--platform", "windows", "--usages", "lab", "--catalogs", "prod",
+            "--areas", "Design", "--fleets", "Lab", "--locations", "North", "--rooms", "101",
+            "--inventory-states", "storage", "--include-archived", "--search", "x", "--limit", "5", "--offset", "1"]
+        => "GET" "/api/v1/system/services?service=ssh&application=Zoom&serviceNames=%5B%22a%2Cb%22%2C%22c%22%5D&applicationNames=%5B%22Zoom%22%5D&versions=1.0&states=running&startups=auto&freshness=fresh&maxAgeHours=48&platform=windows&usages=lab&catalogs=prod&areas=Design&fleets=Lab&locations=North&rooms=101&inventoryStates=storage&includeArchived=true&search=x&limit=5&offset=1"
+        as "/api/v1/system/services"),
+    route!(["system", "updates", "--update", "KB1", "--cve", "CVE-2026-0001", "--states", "pending", "--security-only",
+            "--deferred", "no", "--reboot-required", "--min-age-days", "14"]
+        => "GET" "/api/v1/system/updates?updates=%5B%22KB1%22%5D&cves=%5B%22CVE-2026-0001%22%5D&states=pending&securityOnly=true&deferred=no&rebootRequired=true&minAgeDays=14"
+        as "/api/v1/system/updates"),
+    route!(["system", "background", "--item", "launchd:com.example", "--enabled", "enabled", "--last-runs", "failed",
+            "--origins", "thirdParty", "--kinds", "launchd"]
+        => "GET" "/api/v1/system/background?items=%5B%22launchd%3Acom.example%22%5D&enabled=enabled&lastRuns=failed&origins=thirdParty&kinds=launchd"
+        as "/api/v1/system/background"),
+    route!(["system", "binaries", "--item", "binary:httpd", "--categories", "server", "--sources", "homebrew", "--running", "yes", "--versions", "2.4"]
+        => "GET" "/api/v1/system/binaries?items=%5B%22binary%3Ahttpd%22%5D&categories=server&sources=homebrew&running=yes&versions=2.4"
+        as "/api/v1/system/binaries"),
+    route!(["system", "extensions", "--item", "helper:x", "--activations", "activated", "--signatures", "unsigned",
+            "--managed", "no", "--team-ids", "ABC", "--kinds", "helper"]
+        => "GET" "/api/v1/system/extensions?items=%5B%22helper%3Ax%22%5D&activations=activated&signatures=unsigned&managed=no&teamIds=ABC&kinds=helper"
+        as "/api/v1/system/extensions"),
+    route!(["system", "filters", "services", "--rooms", "101"] => "GET" "/api/v1/system/services/filters?rooms=101" as "/api/v1/system/services/filters"),
+    route!(["system", "filters", "updates", "--platform", "macos"] => "GET" "/api/v1/system/updates/filters?platform=macos" as "/api/v1/system/updates/filters"),
+    route!(["system", "filters", "background"] => "GET" "/api/v1/system/background/filters" as "/api/v1/system/background/filters"),
+    route!(["system", "filters", "binaries"] => "GET" "/api/v1/system/binaries/filters" as "/api/v1/system/binaries/filters"),
+    route!(["system", "filters", "extensions"] => "GET" "/api/v1/system/extensions/filters" as "/api/v1/system/extensions/filters"),
+    // Security, identity and management reports
+    route!(["security", "vulnerabilities", "--view", "summary", "--cve", "CVE-2026-0001", "--statuses", "open",
+            "--severities", "critical", "--exploited", "yes"]
+        => "GET" "/api/v1/security/vulnerabilities?view=summary&cves=%5B%22CVE-2026-0001%22%5D&statuses=open&severities=critical&exploited=yes"
+        as "/api/v1/security/vulnerabilities"),
+    route!(["security", "detections", "--days", "7", "--vendors", "v", "--categories", "c", "--severities", "high", "--statuses", "active"]
+        => "GET" "/api/v1/security/detections?days=7&vendors=v&categories=c&severities=high&statuses=active" as "/api/v1/security/detections"),
+    route!(["security", "filters", "vulnerabilities", "--platform", "macos", "--include-archived"]
+        => "GET" "/api/v1/security/vulnerabilities/filters?platform=macos&includeArchived=true" as "/api/v1/security/vulnerabilities/filters"),
+    route!(["security", "filters", "detections"] => "GET" "/api/v1/security/detections/filters" as "/api/v1/security/detections/filters"),
+    route!(["identity", "posture", "--views", "a,b", "--platform", "macos", "--limit", "10"]
+        => "GET" "/api/v1/identity/posture?views=a%2Cb&platform=macos&limit=10" as "/api/v1/identity/posture"),
+    route!(["management", "profiles", "--kind", "preference", "--identifier", "com.example", "--preference-key", "k", "--states", "installed"]
+        => "GET" "/api/v1/management/profiles?kind=preference&identifiers=%5B%22com.example%22%5D&preferenceKey=k&states=installed"
+        as "/api/v1/management/profiles"),
+    route!(["management", "profile-filters", "--include-archived"]
+        => "GET" "/api/v1/management/profiles/filters?includeArchived=true" as "/api/v1/management/profiles/filters"),
+    route!(["management", "logs", "--hours", "168", "--tool", "installs", "--level", "error", "--message", "a1", "--platform", "macOS"]
+        => "GET" "/api/v1/management/logs/fleet?hours=168&tool=installs&level=error&message=a1&platform=macOS" as "/api/v1/management/logs/fleet"),
+    // Dashboard insights
+    route!(["insights", "all", "--platform", "macOS", "--include-archived"]
+        => "GET" "/api/v1/dashboard/insights?platform=macOS&includeArchived=true" as "/api/v1/dashboard/insights"),
+    route!(["insights", "card", "osCurrency", "--platform", "Windows"]
+        => "GET" "/api/v1/dashboard/insights/osCurrency?platform=Windows" as "/api/v1/dashboard/insights/{card}"),
+    route!(["insights", "app-usage", "--days", "7", "--usages", "lab", "--catalogs", "prod"]
+        => "GET" "/api/v1/dashboard/insights/appUsage?usages=lab&catalogs=prod&days=7" as "/api/v1/dashboard/insights/appUsage"),
+    route!(["insights", "tool-log-devices", "installs", "--level", "warning", "--hours", "48"]
+        => "GET" "/api/v1/dashboard/insights/managementToolLogs/devices?tool=installs&level=warning&hours=48"
+        as "/api/v1/dashboard/insights/managementToolLogs/devices"),
+    // Inventory state
+    route!(["inventory-state", "get"] => "GET" "/api/v1/inventory-state" as "/api/v1/inventory-state"),
+    route!(["inventory-state", "set", r#"{"devices":[{"serialNumber":"X","state":"storage"}]}"#]
+        => "PUT" "/api/v1/inventory-state" as "/api/v1/inventory-state"),
     // Applications
+    route!(["apps", "usage-aggregate", "2026-12-01"]
+        => "GET" "/api/v1/applications/usage/aggregate?day=2026-12-01" as "/api/v1/applications/usage/aggregate"),
     route!(["apps", "list", "--names", "Zoom,Slack", "--publishers", "Zoom", "--search", "zo", "--size-min", "100",
             "--usages", "lab", "--platforms", "macos", "--load-all", "--limit", "10", "--device-limit", "100"]
         => "GET" "/api/v1/applications?applicationNames=Zoom%2CSlack&publishers=Zoom&search=zo&sizeMin=100&usages=lab&platforms=macos&loadAll=true&limit=10&deviceLimit=100"
+        as "/api/v1/applications"),
+    route!(["apps", "list", "--devices", "Lab-01", "--categories", "Design", "--versions", "1.0",
+            "--installed-from", "2026-01-01", "--installed-to", "2026-12-01", "--size-max", "9"]
+        => "GET" "/api/v1/applications?deviceNames=Lab-01&categories=Design&versions=1.0&installDateFrom=2026-01-01&installDateTo=2026-12-01&sizeMax=9"
         as "/api/v1/applications"),
     route!(["apps", "filters", "--include-archived"] => "GET" "/api/v1/applications/filters?includeArchived=true" as "/api/v1/applications/filters"),
     route!(["applications", "usage", "--days", "90", "--names", "Zoom", "--min-hours", "1.5", "--min-launches", "2",
@@ -264,12 +336,14 @@ const ROUTES: &[Route] = &[
         => "GET" "/api/v1/events?offset=5&startDate=2026-09-01&endDate=2026-09-09&type=warning" as "/api/v1/events"),
     route!(["events", "failures", "--limit", "5", "--serial", "ABC", "--reason", "upload_aborted", "--hours", "24", "--outcome", "all"]
         => "GET" "/api/v1/events/failures?limit=5&serial=ABC&reason=upload_aborted&hours=24&outcome=all" as "/api/v1/events/failures"),
+    route!(["events", "failures", "--offset", "5"] => "GET" "/api/v1/events/failures?offset=5" as "/api/v1/events/failures"),
     route!(["events", "payload", "12345"] => "GET" "/api/v1/events/12345/payload" as "/api/v1/events/{event_id}/payload"),
     route!(["events", "submit", r#"{"metadata":{"serialNumber":"X"}}"#] => "POST" "/api/v1/events" as "/api/v1/events"),
     // Health
     route!(["health"] => "GET" "/api/v1/health/live" as "/api/v1/health/live"),
     route!(["health", "--ready"] => "GET" "/api/v1/health/ready" as "/api/v1/health/ready"),
     route!(["health", "--full"] => "GET" "/api/v1/health" as "/api/v1/health"),
+    route!(["auth-config"] => "GET" "/api/v1/auth/config" as "/api/v1/auth/config"),
     route!(["metrics"] => "GET" "/api/v1/metrics" as "/api/v1/metrics"),
     route!(["negotiate", "--device", "cli"] => "GET" "/api/v1/negotiate?device=cli" as "/api/v1/negotiate"),
     // API keys
@@ -285,8 +359,8 @@ const ROUTES: &[Route] = &[
         => "GET" "/api/v1/admin/usage-history/export?from=2026-08-01&to=2026-09-01" as "/api/v1/admin/usage-history/export"),
     route!(["admin", "usage-history", "reset-baseline", "--before", "2026-01-01", "--reason", "term reset"]
         => "POST" "/api/v1/admin/usage-history/reset-baseline?before=2026-01-01&reason=term%20reset" as "/api/v1/admin/usage-history/reset-baseline"),
-    route!(["admin", "usage-history", "reset-baseline", "--before", "2026-01-01", "--confirm"]
-        => "POST" "/api/v1/admin/usage-history/reset-baseline?before=2026-01-01&confirm=true" as "/api/v1/admin/usage-history/reset-baseline"),
+    route!(["admin", "usage-history", "reset-baseline", "--before", "2026-01-01", "--device", "SER1", "--confirm"]
+        => "POST" "/api/v1/admin/usage-history/reset-baseline?before=2026-01-01&device=SER1&confirm=true" as "/api/v1/admin/usage-history/reset-baseline"),
     route!(["admin", "usage-history", "cleanup", "--months", "12"]
         => "DELETE" "/api/v1/admin/usage-history/cleanup?months=12" as "/api/v1/admin/usage-history/cleanup"),
     route!(["admin", "cleanup-usage"] => "DELETE" "/api/v1/admin/usage-history/cleanup?months=18" as "/api/v1/admin/usage-history/cleanup"),
@@ -295,6 +369,11 @@ const ROUTES: &[Route] = &[
     route!(["admin", "clear-errors", "--days", "5"] => "DELETE" "/api/v1/admin/installs/clear-errors?days=5" as "/api/v1/admin/installs/clear-errors"),
     route!(["admin", "installs", "reclassify", "--batch", "500", "--limit", "1000"]
         => "POST" "/api/v1/admin/installs/reclassify?batch=500&limit=1000" as "/api/v1/admin/installs/reclassify"),
+    route!(["admin", "certificates", "reclassify", "--batch", "50", "--limit", "100"]
+        => "POST" "/api/v1/admin/security/certificates/reclassify?batch=50&limit=100" as "/api/v1/admin/security/certificates/reclassify"),
+    route!(["admin", "orphans", "list", "--samples", "3"] => "GET" "/api/v1/admin/orphans?samples=3" as "/api/v1/admin/orphans"),
+    route!(["admin", "orphans", "delete", "A", "B", "--confirm"]
+        => "DELETE" "/api/v1/admin/orphans?device_ids=A%2CB&confirm=true" as "/api/v1/admin/orphans"),
     route!(["admin", "debug-database"] => "GET" "/api/v1/debug/database" as "/api/v1/debug/database"),
     // Settings
     route!(["settings", "get"] => "GET" "/api/v1/settings" as "/api/v1/settings"),
@@ -599,11 +678,179 @@ fn json_output_is_the_api_body_pretty_printed() {
 #[test]
 fn destructive_commands_refuse_without_confirm() {
     let api = MockApi::start();
-    let output = reportmateutil(&api, &["device", "SER1", "delete"]);
-    assert!(!output.status.success());
-    assert!(stderr(&output).contains("--confirm"));
+    for args in [
+        &["device", "SER1", "delete"][..],
+        &["admin", "orphans", "delete", "SER1"][..],
+        &["inventory-state", "set", r#"{"devices":[],"replace":true}"#][..],
+    ] {
+        let output = reportmateutil(&api, args);
+        assert!(!output.status.success(), "{args:?}");
+        assert!(stderr(&output).contains("--confirm"), "{args:?}");
+    }
     assert!(
         api.log.lock().unwrap().is_empty(),
         "no request may be sent without --confirm"
+    );
+}
+
+/// Reports whose shared flags (inventory scope, freshness, paging) are run
+/// from the spec itself instead of being spelled out row by row above.
+const SHARED_FLAG_REPORTS: &[(&[&str], &str)] = &[
+    (&["system", "services"], "/api/v1/system/services"),
+    (&["system", "updates"], "/api/v1/system/updates"),
+    (&["system", "background"], "/api/v1/system/background"),
+    (&["system", "binaries"], "/api/v1/system/binaries"),
+    (&["system", "extensions"], "/api/v1/system/extensions"),
+    (
+        &["system", "filters", "services"],
+        "/api/v1/system/services/filters",
+    ),
+    (
+        &["system", "filters", "updates"],
+        "/api/v1/system/updates/filters",
+    ),
+    (
+        &["system", "filters", "background"],
+        "/api/v1/system/background/filters",
+    ),
+    (
+        &["system", "filters", "binaries"],
+        "/api/v1/system/binaries/filters",
+    ),
+    (
+        &["system", "filters", "extensions"],
+        "/api/v1/system/extensions/filters",
+    ),
+    (
+        &["security", "vulnerabilities"],
+        "/api/v1/security/vulnerabilities",
+    ),
+    (&["security", "detections"], "/api/v1/security/detections"),
+    (
+        &["security", "filters", "vulnerabilities"],
+        "/api/v1/security/vulnerabilities/filters",
+    ),
+    (
+        &["security", "filters", "detections"],
+        "/api/v1/security/detections/filters",
+    ),
+    (&["identity", "posture"], "/api/v1/identity/posture"),
+    (&["management", "profiles"], "/api/v1/management/profiles"),
+    (
+        &["insights", "card", "osCurrency"],
+        "/api/v1/dashboard/insights/{card}",
+    ),
+    (
+        &["insights", "app-usage"],
+        "/api/v1/dashboard/insights/appUsage",
+    ),
+    (
+        &["insights", "tool-log-devices", "installs"],
+        "/api/v1/dashboard/insights/managementToolLogs/devices",
+    ),
+    (&["apps", "list"], "/api/v1/applications"),
+    (&["apps", "usage"], "/api/v1/applications/usage"),
+    (
+        &["apps", "by-device", "Zoom"],
+        "/api/v1/applications/usage/by-device",
+    ),
+    (
+        &["apps", "distribution", "Zoom"],
+        "/api/v1/applications/distribution",
+    ),
+    (
+        &["apps", "collection-health"],
+        "/api/v1/applications/collection-health",
+    ),
+    (&["certificates"], "/api/v1/security/certificates"),
+];
+
+/// The flag and a value for a query parameter shared between reports.
+fn shared_flag(param: &str) -> Option<(&'static str, Option<&'static str>)> {
+    Some(match param {
+        "platform" => ("--platform", Some("macos")),
+        "platforms" => ("--platforms", Some("macos")),
+        "usages" => ("--usages", Some("a")),
+        "catalogs" => ("--catalogs", Some("a")),
+        "areas" => ("--areas", Some("a")),
+        "fleets" => ("--fleets", Some("a")),
+        "locations" => ("--locations", Some("a")),
+        "rooms" => ("--rooms", Some("a")),
+        "inventoryStates" => ("--inventory-states", Some("storage")),
+        "includeArchived" => ("--include-archived", None),
+        "freshness" => ("--freshness", Some("fresh")),
+        "maxAgeHours" => ("--max-age-hours", Some("24")),
+        "search" => ("--search", Some("a")),
+        "limit" => ("--limit", Some("1")),
+        "offset" => ("--offset", Some("1")),
+        _ => return None,
+    })
+}
+
+/// A parameter added to an existing operation is as invisible as a new route
+/// without this: the operation is "covered" while the filter is unreachable.
+#[test]
+fn every_query_parameter_has_a_flag() {
+    // `module NAME --param key=value` reaches anything on the plain reports.
+    let passthrough: BTreeSet<&str> = ROUTES
+        .iter()
+        .filter(|r| r.args[0] == "module")
+        .map(|r| r.template)
+        .collect();
+    let spec: serde_json::Value =
+        serde_json::from_str(include_str!("openapi.json")).expect("tests/openapi.json");
+    let api = MockApi::start();
+
+    let mut sent: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut record = |method: &str, template: &str, target: &str| {
+        for pair in target.split_once('?').map_or("", |(_, q)| q).split('&') {
+            let name = pair.split('=').next().unwrap_or_default();
+            sent.insert((method.into(), template.into(), name.into()));
+        }
+    };
+    for r in ROUTES {
+        record(r.method, r.template, r.target);
+    }
+    for (args, template) in SHARED_FLAG_REPORTS {
+        let mut args = args.to_vec();
+        for p in spec["paths"][template]["get"]["parameters"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{template} is not in the spec"))
+        {
+            if let Some((flag, value)) = shared_flag(p["name"].as_str().unwrap()) {
+                args.push(flag);
+                args.extend(value);
+            }
+        }
+        let output = reportmateutil(&api, &args);
+        // A flag the command lacks is a usage error; the gap is named below.
+        if output.status.success() {
+            record("GET", template, &api.last().target);
+        } else {
+            eprintln!("{args:?}: {}", stderr(&output).trim());
+        }
+    }
+
+    let mut missing = Vec::new();
+    for (path, item) in spec["paths"].as_object().expect("paths") {
+        if passthrough.contains(path.as_str()) {
+            continue;
+        }
+        for (method, op) in item.as_object().expect("path item") {
+            let method = method.to_ascii_uppercase();
+            for p in op["parameters"].as_array().into_iter().flatten() {
+                let name = p["name"].as_str().expect("parameter name");
+                if p["in"] == "query"
+                    && !sent.contains(&(method.clone(), path.clone(), name.to_string()))
+                {
+                    missing.push(format!("{method} {path} ?{name}"));
+                }
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "query parameters no command sends (add a flag):\n  {}",
+        missing.join("\n  ")
     );
 }

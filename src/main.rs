@@ -9,9 +9,11 @@ use reqwest::Method;
 use serde_json::{json, Value};
 
 use cli::{
-    AdminCommand, ApiKeysCommand, AppsCommand, Cli, Command, DeviceCommand, EventsCommand,
-    HttpMethod, InstallsCommand, InventoryFilters, OutputFormat, SettingsCommand,
-    UsageHistoryCommand,
+    AdminCommand, ApiKeysCommand, AppsCommand, CertificatesCommand, Cli, Command, DeviceCommand,
+    EventsCommand, HttpMethod, IdentityCommand, InsightsCommand, InstallsCommand, InventoryFilters,
+    InventoryStateCommand, ManagementCommand, OrphansCommand, OutputFormat, ReportFreshness,
+    ReportPage, ReportScope, SecurityCommand, SecurityReport, SettingsCommand, SystemCommand,
+    SystemReport, UsageHistoryCommand,
 };
 use client::{Body, Client};
 
@@ -54,6 +56,38 @@ impl Query {
             .opt("fleets", f.fleets.as_ref())
             .opt("rooms", f.rooms.as_ref())
             .opt("platforms", f.platforms.as_ref())
+    }
+
+    /// A repeatable flag the API takes as one JSON array; absent when empty.
+    fn json_list(self, key: &str, values: &[String]) -> Query {
+        if values.is_empty() {
+            self
+        } else {
+            self.set(key, json!(values))
+        }
+    }
+
+    fn scope(self, s: &ReportScope) -> Query {
+        self.opt("platform", s.platform.as_ref())
+            .opt("usages", s.usages.as_ref())
+            .opt("catalogs", s.catalogs.as_ref())
+            .opt("areas", s.areas.as_ref())
+            .opt("fleets", s.fleets.as_ref())
+            .opt("locations", s.locations.as_ref())
+            .opt("rooms", s.rooms.as_ref())
+            .opt("inventoryStates", s.inventory_states.as_ref())
+            .flag("includeArchived", s.include_archived)
+    }
+
+    fn fresh(self, f: &ReportFreshness) -> Query {
+        self.opt("freshness", f.freshness.as_ref())
+            .opt("maxAgeHours", f.max_age_hours)
+    }
+
+    fn page(self, p: &ReportPage) -> Query {
+        self.opt("search", p.search.as_ref())
+            .opt("limit", p.limit)
+            .opt("offset", p.offset)
     }
 
     /// Append `key=value` pairs given verbatim on the command line.
@@ -181,15 +215,41 @@ async fn main() -> Result<()> {
         Command::Certificates {
             search,
             status,
+            class,
             limit,
             include_archived,
         } => {
             let q = Query::new()
                 .set("search", search)
                 .set("status", status)
+                .opt("class", class)
                 .opt("limit", limit)
                 .flag("includeArchived", include_archived);
             let data = client.get(&q.path("/api/v1/security/certificates")).await?;
+            output::print_json(&data);
+        }
+        Command::System(cmd) => system(&client, *cmd).await?,
+        Command::Security(cmd) => security(&client, *cmd).await?,
+        Command::Identity(cmd) => {
+            let IdentityCommand::Posture {
+                views,
+                fresh,
+                scope,
+                page,
+            } = *cmd;
+            let q = Query::new()
+                .opt("views", views)
+                .fresh(&fresh)
+                .scope(&scope)
+                .page(&page);
+            let data = client.get(&q.path("/api/v1/identity/posture")).await?;
+            output::print_json(&data);
+        }
+        Command::Management(cmd) => management(&client, *cmd).await?,
+        Command::Insights(cmd) => insights(&client, cmd).await?,
+        Command::InventoryState(cmd) => inventory_state(&client, cmd).await?,
+        Command::AuthConfig => {
+            let data = client.get("/api/v1/auth/config").await?;
             output::print_json(&data);
         }
         Command::Logs {
@@ -215,7 +275,7 @@ async fn main() -> Result<()> {
                 .opt("limit", limit)
                 .opt("offset", offset);
             let data = client
-                .get(&q.path(&format!("/api/v1/management/logs/{tool}")))
+                .get(&q.path(&format!("/api/v1/management/logs/{}", urlencode(&tool))))
                 .await?;
             output::print_json(&data);
         }
@@ -294,7 +354,7 @@ async fn main() -> Result<()> {
             }
             ApiKeysCommand::Revoke { key_id } => {
                 let data = client
-                    .delete(&format!("/api/v1/admin/api-keys/{key_id}"))
+                    .delete(&format!("/api/v1/admin/api-keys/{}", urlencode(&key_id)))
                     .await?;
                 output::print_json(&data);
             }
@@ -351,19 +411,25 @@ async fn main() -> Result<()> {
 }
 
 async fn device(client: &Client, serial: &str, cmd: Option<DeviceCommand>) -> Result<()> {
-    let base = format!("/api/v1/device/{serial}");
+    let base = format!("/api/v1/device/{}", urlencode(serial));
     let data = match cmd {
         None => client.get(&base).await?,
         Some(DeviceCommand::Info) => client.get(&format!("{base}/info")).await?,
         Some(DeviceCommand::Module { name }) => {
-            client.get(&format!("{base}/modules/{name}")).await?
+            client
+                .get(&format!("{base}/modules/{}", urlencode(&name)))
+                .await?
         }
         Some(DeviceCommand::Events { limit, kind }) => {
             let q = Query::new().opt("limit", limit).opt("type", kind);
             client.get(&q.path(&format!("{base}/events"))).await?
         }
         Some(DeviceCommand::InstallsLog) => client.get(&format!("{base}/installs/log")).await?,
-        Some(DeviceCommand::Log { tool }) => client.get(&format!("{base}/logs/{tool}")).await?,
+        Some(DeviceCommand::Log { tool }) => {
+            client
+                .get(&format!("{base}/logs/{}", urlencode(&tool)))
+                .await?
+        }
         Some(DeviceCommand::Usage { days, app }) => {
             let q = Query::new().opt("days", days).opt("appName", app);
             client
@@ -471,6 +537,9 @@ async fn apps(client: &Client, cmd: AppsCommand) -> Result<()> {
             .filters(&filters)
             .flag("includeArchived", include_archived)
             .path("/api/v1/applications/usage"),
+        AppsCommand::UsageAggregate { day } => Query::new()
+            .set("day", day)
+            .path("/api/v1/applications/usage/aggregate"),
         AppsCommand::ByDevice {
             app,
             days,
@@ -506,6 +575,302 @@ async fn apps(client: &Client, cmd: AppsCommand) -> Result<()> {
             .path("/api/v1/applications/collection-health"),
     };
     let data = client.get(&path).await?;
+    output::print_json(&data);
+    Ok(())
+}
+
+async fn system(client: &Client, cmd: SystemCommand) -> Result<()> {
+    let path = match cmd {
+        SystemCommand::Services {
+            service,
+            application,
+            service_names,
+            application_names,
+            versions,
+            states,
+            startups,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .opt("service", service)
+            .opt("application", application)
+            .json_list("serviceNames", &service_names)
+            .json_list("applicationNames", &application_names)
+            .opt("versions", versions)
+            .opt("states", states)
+            .opt("startups", startups)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/system/services"),
+        SystemCommand::Updates {
+            updates,
+            cves,
+            states,
+            security_only,
+            deferred,
+            reboot_required,
+            min_age_days,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .json_list("updates", &updates)
+            .json_list("cves", &cves)
+            .opt("states", states)
+            .flag("securityOnly", security_only)
+            .opt("deferred", deferred)
+            .flag("rebootRequired", reboot_required)
+            .opt("minAgeDays", min_age_days)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/system/updates"),
+        SystemCommand::Background {
+            items,
+            enabled,
+            last_runs,
+            origins,
+            kinds,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .json_list("items", &items)
+            .opt("enabled", enabled)
+            .opt("lastRuns", last_runs)
+            .opt("origins", origins)
+            .opt("kinds", kinds)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/system/background"),
+        SystemCommand::Binaries {
+            items,
+            categories,
+            sources,
+            running,
+            versions,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .json_list("items", &items)
+            .opt("categories", categories)
+            .opt("sources", sources)
+            .opt("running", running)
+            .opt("versions", versions)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/system/binaries"),
+        SystemCommand::Extensions {
+            items,
+            activations,
+            signatures,
+            managed,
+            team_ids,
+            kinds,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .json_list("items", &items)
+            .opt("activations", activations)
+            .opt("signatures", signatures)
+            .opt("managed", managed)
+            .opt("teamIds", team_ids)
+            .opt("kinds", kinds)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/system/extensions"),
+        SystemCommand::Filters { report, scope } => {
+            let name = match report {
+                SystemReport::Services => "services",
+                SystemReport::Updates => "updates",
+                SystemReport::Background => "background",
+                SystemReport::Binaries => "binaries",
+                SystemReport::Extensions => "extensions",
+            };
+            // The updates picker is not scoped by inventory, and the API
+            // ignores what it does not know, so say so rather than mislead.
+            if matches!(report, SystemReport::Updates) {
+                let facets = [
+                    &scope.usages,
+                    &scope.catalogs,
+                    &scope.areas,
+                    &scope.fleets,
+                    &scope.locations,
+                    &scope.rooms,
+                    &scope.inventory_states,
+                ];
+                if facets.iter().any(|f| f.is_some()) {
+                    bail!("`system filters updates` takes only --platform and --include-archived");
+                }
+            }
+            Query::new()
+                .scope(&scope)
+                .path(&format!("/api/v1/system/{name}/filters"))
+        }
+    };
+    output::print_json(&client.get(&path).await?);
+    Ok(())
+}
+
+async fn security(client: &Client, cmd: SecurityCommand) -> Result<()> {
+    let path = match cmd {
+        SecurityCommand::Vulnerabilities {
+            view,
+            cves,
+            statuses,
+            severities,
+            exploited,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .opt("view", view)
+            .json_list("cves", &cves)
+            .opt("statuses", statuses)
+            .opt("severities", severities)
+            .opt("exploited", exploited)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/security/vulnerabilities"),
+        SecurityCommand::Detections {
+            days,
+            vendors,
+            categories,
+            severities,
+            statuses,
+            scope,
+            page,
+        } => Query::new()
+            .opt("days", days)
+            .opt("vendors", vendors)
+            .opt("categories", categories)
+            .opt("severities", severities)
+            .opt("statuses", statuses)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/security/detections"),
+        SecurityCommand::Filters {
+            report,
+            platform,
+            include_archived,
+        } => {
+            let name = match report {
+                SecurityReport::Vulnerabilities => "vulnerabilities",
+                SecurityReport::Detections => "detections",
+            };
+            Query::new()
+                .opt("platform", platform)
+                .flag("includeArchived", include_archived)
+                .path(&format!("/api/v1/security/{name}/filters"))
+        }
+    };
+    output::print_json(&client.get(&path).await?);
+    Ok(())
+}
+
+async fn management(client: &Client, cmd: ManagementCommand) -> Result<()> {
+    let path = match cmd {
+        ManagementCommand::Profiles {
+            kind,
+            identifiers,
+            preference_key,
+            states,
+            fresh,
+            scope,
+            page,
+        } => Query::new()
+            .opt("kind", kind)
+            .json_list("identifiers", &identifiers)
+            .opt("preferenceKey", preference_key)
+            .opt("states", states)
+            .fresh(&fresh)
+            .scope(&scope)
+            .page(&page)
+            .path("/api/v1/management/profiles"),
+        ManagementCommand::ProfileFilters { include_archived } => Query::new()
+            .flag("includeArchived", include_archived)
+            .path("/api/v1/management/profiles/filters"),
+        ManagementCommand::Logs {
+            hours,
+            tool,
+            level,
+            message,
+            platform,
+        } => Query::new()
+            .opt("hours", hours)
+            .opt("tool", tool)
+            .opt("level", level)
+            .opt("message", message)
+            .opt("platform", platform)
+            .path("/api/v1/management/logs/fleet"),
+    };
+    output::print_json(&client.get(&path).await?);
+    Ok(())
+}
+
+async fn insights(client: &Client, cmd: InsightsCommand) -> Result<()> {
+    let path = match cmd {
+        InsightsCommand::All {
+            platform,
+            include_archived,
+        } => Query::new()
+            .opt("platform", platform)
+            .flag("includeArchived", include_archived)
+            .path("/api/v1/dashboard/insights"),
+        InsightsCommand::Card {
+            name,
+            platform,
+            include_archived,
+        } => Query::new()
+            .opt("platform", platform)
+            .flag("includeArchived", include_archived)
+            .path(&format!("/api/v1/dashboard/insights/{}", urlencode(&name))),
+        InsightsCommand::AppUsage {
+            platform,
+            usages,
+            catalogs,
+            days,
+        } => Query::new()
+            .opt("platform", platform)
+            .opt("usages", usages)
+            .opt("catalogs", catalogs)
+            .opt("days", days)
+            .path("/api/v1/dashboard/insights/appUsage"),
+        InsightsCommand::ToolLogDevices {
+            tool,
+            level,
+            hours,
+            platform,
+        } => Query::new()
+            .set("tool", tool)
+            .opt("level", level)
+            .opt("hours", hours)
+            .opt("platform", platform)
+            .path("/api/v1/dashboard/insights/managementToolLogs/devices"),
+    };
+    output::print_json(&client.get(&path).await?);
+    Ok(())
+}
+
+async fn inventory_state(client: &Client, cmd: InventoryStateCommand) -> Result<()> {
+    let data = match cmd {
+        InventoryStateCommand::Get => client.get("/api/v1/inventory-state").await?,
+        InventoryStateCommand::Set { json, confirm } => {
+            let body = json_arg(json, "inventory state")?;
+            if body.get("replace").and_then(Value::as_bool) == Some(true) && !confirm {
+                bail!("refusing to replace every device's inventory state without --confirm");
+            }
+            client.put("/api/v1/inventory-state", &body, &[]).await?
+        }
+    };
     output::print_json(&data);
     Ok(())
 }
@@ -554,11 +919,15 @@ async fn admin(client: &Client, cmd: AdminCommand) -> Result<()> {
             }
             UsageHistoryCommand::ResetBaseline {
                 before,
+                devices,
                 confirm,
                 reason,
             } => {
-                let q = Query::new()
-                    .set("before", before)
+                let q = devices
+                    .iter()
+                    .fold(Query::new().set("before", before), |q, d| {
+                        q.set("device", d)
+                    })
                     .flag("confirm", confirm)
                     .opt("reason", reason);
                 client
@@ -591,6 +960,31 @@ async fn admin(client: &Client, cmd: AdminCommand) -> Result<()> {
                     .await?
             }
         },
+        AdminCommand::Certificates(CertificatesCommand::Reclassify { batch, limit }) => {
+            let q = Query::new().opt("batch", batch).opt("limit", limit);
+            client
+                .post_empty(&q.path("/api/v1/admin/security/certificates/reclassify"))
+                .await?
+        }
+        AdminCommand::Orphans(OrphansCommand::List { samples }) => {
+            let q = Query::new().opt("samples", samples);
+            client.get(&q.path("/api/v1/admin/orphans")).await?
+        }
+        AdminCommand::Orphans(OrphansCommand::Delete {
+            device_ids,
+            confirm,
+        }) => {
+            if !confirm {
+                bail!(
+                    "refusing to delete rows of {} without --confirm",
+                    device_ids.join(", ")
+                );
+            }
+            let q = Query::new()
+                .set("device_ids", device_ids.join(","))
+                .flag("confirm", true);
+            client.delete(&q.path("/api/v1/admin/orphans")).await?
+        }
         AdminCommand::DebugDatabase => client.get("/api/v1/debug/database").await?,
         AdminCommand::CleanupUsage { .. } | AdminCommand::ClearErrors { .. } => unreachable!(),
     };
