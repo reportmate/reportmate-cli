@@ -1,10 +1,10 @@
 name: openapi-sync
 
 # Regenerate tests/openapi.json from the API's own source and open a pull
-# request when it changes. The parity test in tests/routes.rs then fails on
-# that pull request until every new API operation has a CLI command, which is
-# how a route added to the API becomes a visible task here instead of a
-# silent gap.
+# request when it changes. The parity tests in tests/routes.rs run here, and
+# this job fails until every API operation and query parameter has a command:
+# CI on a pull request opened with GITHUB_TOKEN waits for approval, so a gap
+# reported only there stays invisible.
 #
 # The spec is generated, not fetched: the published copy lags the deployed
 # API, while `scripts/export_openapi.py` reads the FastAPI app directly.
@@ -46,6 +46,11 @@ jobs:
           cp docs/api/openapi.json ../tests/openapi.json
           echo "api_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
+      - name: Check the CLI against the new spec
+        id: parity
+        continue-on-error: true
+        run: cargo test --locked --test routes
+
       - uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6
         with:
           branch: chore/openapi-sync
@@ -54,8 +59,15 @@ jobs:
           body: |
             `tests/openapi.json` regenerated from reportmate/reportmate-api at ${{ env.api_sha }}.
 
-            If CI fails on `every_api_operation_has_a_command`, the API gained or dropped
-            an operation: add or remove the command in `src/cli.rs` and its row in
-            `tests/routes.rs`, then push to this branch.
+            Parity tests against this spec: ${{ steps.parity.outcome }}. On a failure the API
+            gained or dropped an operation or a query parameter: the workflow run lists them.
+            Change the command in `src/cli.rs` and its row in `tests/routes.rs`, then push to
+            this branch.
           add-paths: tests/openapi.json
           delete-branch: true
+
+      - name: Report a parity gap
+        if: steps.parity.outcome == 'failure'
+        run: |
+          echo "::error::The API has operations or parameters the CLI cannot reach; see the parity step."
+          exit 1

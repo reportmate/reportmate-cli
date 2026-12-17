@@ -72,7 +72,7 @@ Dashboard rollup:
 reportmateutil dashboard --events-limit 50
 ```
 
-Certificates across the fleet (`--status` is `all`, `valid`, `expired` or `expiring`):
+Certificates across the fleet (`--status` is `all`, `valid`, `expired` or `expiring`; `--class` is `actionable` by default, or `system-managed`, `trust-store`, `hidden` or `all`):
 
 ```
 reportmateutil certificates --search "MS-Organization" --status expiring
@@ -82,6 +82,88 @@ Sweep one tool's log tails across every device. Levels default to error and warn
 
 ```
 reportmateutil logs munki --levels error --grep "timed out" --summary
+```
+
+Every dashboard insight card, one card by name, the most-used apps, and the devices behind one tool's errors:
+
+```
+reportmateutil insights all --platform macOS
+```
+
+```
+reportmateutil insights card osCurrency
+```
+
+```
+reportmateutil insights app-usage --days 30
+```
+
+```
+reportmateutil insights tool-log-devices installs --level error
+```
+
+## Reports
+
+The fleet reports share one set of flags: `--platform`, the inventory facets (`--usages`, `--catalogs`, `--areas`, `--fleets`, `--locations`, `--rooms`, `--inventory-states`), `--search`, `--limit`, `--offset` and `--include-archived`. Most also take `--freshness` and `--max-age-hours`. Facets are comma-separated lists; flags for exact names (`--item`, `--cve`, `--service-name`) repeat instead, because a name can contain a comma.
+
+Services, pending OS updates, background items, installed binaries and Mac extensions:
+
+```
+reportmateutil system services --service sshd --states running
+```
+
+```
+reportmateutil system updates --security-only --min-age-days 14
+```
+
+```
+reportmateutil system background --last-runs failed
+```
+
+```
+reportmateutil system binaries --categories server --running yes
+```
+
+```
+reportmateutil system extensions --signatures unsigned
+```
+
+Vulnerabilities by device or by CVE, and threat detections:
+
+```
+reportmateutil security vulnerabilities --view summary --exploited yes
+```
+
+```
+reportmateutil security detections --days 30 --severities high
+```
+
+Sign-in and recovery posture, profiles and managed preferences, and the management tools' errors by message:
+
+```
+reportmateutil identity posture --platform macos
+```
+
+```
+reportmateutil management profiles --kind preference --identifier com.example.app --preference-key Setting
+```
+
+```
+reportmateutil management logs --hours 168 --level error
+```
+
+The values each report can be filtered by:
+
+```
+reportmateutil system filters services
+```
+
+```
+reportmateutil security filters vulnerabilities
+```
+
+```
+reportmateutil management profile-filters
 ```
 
 ## Devices
@@ -150,6 +232,24 @@ reportmateutil apps filters
 reportmateutil apps collection-health --fresh-days 7 --stale-days 30
 ```
 
+One day's usage and device coverage by room, area and platform, without identities. It needs a key with the `usage_aggregate` scope:
+
+```
+reportmateutil apps usage-aggregate 2026-12-01
+```
+
+## Inventory state
+
+Read every device's inventory state, or write states in bulk (admin scope). A document with `"replace": true` clears every device it does not name, so it also needs `--confirm`:
+
+```
+reportmateutil inventory-state get
+```
+
+```
+reportmateutil inventory-state set @states.json
+```
+
 ## Events
 
 Recent fleet events, with paging and filters:
@@ -182,6 +282,12 @@ Liveness by default; `--ready` adds the database probe, `--full` returns the com
 reportmateutil health --ready
 ```
 
+The credentials the API accepts, and the OIDC details to get a token for it:
+
+```
+reportmateutil auth-config
+```
+
 Prometheus metrics, and the real-time negotiate (connection URL and token):
 
 ```
@@ -208,7 +314,7 @@ reportmateutil api-keys create ci-reader --scope read
 reportmateutil api-keys revoke <key-id>
 ```
 
-Usage-history maintenance. `reset-baseline` previews unless `--confirm` is given; `export` streams CSV to stdout or `--out`:
+Usage-history maintenance. `reset-baseline` previews unless `--confirm` is given, and covers the whole fleet unless `--device` names serial numbers; `export` streams CSV to stdout or `--out`:
 
 ```
 reportmateutil admin usage-history date-anomalies
@@ -238,6 +344,22 @@ reportmateutil admin installs clear-errors --days 10 --item-age-days 30
 
 ```
 reportmateutil admin installs reclassify --limit 500
+```
+
+Re-run the certificate classifier over stored rows:
+
+```
+reportmateutil admin certificates reclassify --batch 100
+```
+
+Module rows whose device no longer exists. Delete refuses to run without `--confirm`:
+
+```
+reportmateutil admin orphans list
+```
+
+```
+reportmateutil admin orphans delete <device-id> --confirm
 ```
 
 Database diagnostics (duplicates, orphans, bloat):
@@ -296,7 +418,7 @@ Development guide: [wiki](wiki/README.md)
 
 ## Contract tests
 
-`cargo test` runs two guards beyond the unit tests. `tests/routes.rs` starts a recording mock of the API and runs every command against it, asserting the exact method, path and query each one sends. The same table names the OpenAPI operation each command implements, and a parity test checks it against `tests/openapi.json`, which is generated from the API repository's own source by the `openapi-sync` workflow (weekly, or on demand). A route added to the API fails the suite until the CLI has a command for it.
+`cargo test` runs two guards beyond the unit tests. `tests/routes.rs` starts a recording mock of the API and runs every command against it, asserting the exact method, path and query each one sends. The same table names the OpenAPI operation each command implements, and a parity test checks it against `tests/openapi.json`, which is generated from the API repository's own source by the `openapi-sync` workflow (weekly, or on demand). A route or a query parameter added to the API fails the suite until the CLI can send it. The sync workflow runs the same suite against the new spec and fails when there is a gap, because checks on a pull request opened by a workflow wait for approval.
 
 ## License
 
