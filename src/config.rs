@@ -169,7 +169,7 @@ impl Resolution {
         }
 
         // The app's saved credential, by the method the app itself uses.
-        if credential.is_none() {
+        if credential.is_none() && discover {
             match app.auth_method.as_deref() {
                 Some("entraBearer") => {
                     if let Some((aud, _)) = &audience {
