@@ -288,14 +288,10 @@ The credentials the API accepts, and the OIDC details to get a token for it:
 reportmateutil auth-config
 ```
 
-Prometheus metrics, and the real-time negotiate (connection URL and token):
+Prometheus metrics:
 
 ```
 reportmateutil metrics
-```
-
-```
-reportmateutil negotiate
 ```
 
 ## Admin (admin scope)

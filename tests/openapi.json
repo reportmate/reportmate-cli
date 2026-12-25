@@ -21,7 +21,7 @@
           "health"
         ],
         "summary": "Health Check",
-        "description": "Health check endpoint for monitoring and load balancers.\n\n**No authentication required.**\n\n**Response:**\n- status: \"healthy\" or \"unhealthy\"\n- database: Connection status\n- version: API version",
+        "description": "Health check endpoint for monitoring and load balancers.\n\n**No authentication required.**\n\n**Response:**\n- status: \"healthy\", \"degraded\" (the database upgrade at startup failed, so\n  some requests may fail) or \"unhealthy\" (no database, with a 500)\n- database: Connection status\n- migrations: \"current\", \"failed\" or \"not_run\"\n- version: API version",
         "operationId": "health_check_api_v1_health_get",
         "responses": {
           "200": {
@@ -73,121 +73,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/negotiate": {
-      "get": {
-        "tags": [
-          "health",
-          "health"
-        ],
-        "summary": "Signalr Negotiate",
-        "description": "SignalR/WebPubSub negotiate endpoint.\n\nGenerates a client access token for Azure Web PubSub connection. The token\ngrants a live view of the fleet event stream, so callers must authenticate;\nthe dashboard reaches this through the BFF proxy, which supplies the\ninternal secret.",
-        "operationId": "signalr_negotiate_api_v1_negotiate_get",
-        "parameters": [
-          {
-            "name": "device",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "dashboard",
-              "title": "Device"
-            }
-          },
-          {
-            "name": "X-API-PASSPHRASE",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Api-Passphrase"
-            }
-          },
-          {
-            "name": "X-Client-Passphrase",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Client-Passphrase"
-            }
-          },
-          {
-            "name": "X-Internal-Secret",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Internal-Secret"
-            }
-          },
-          {
-            "name": "X-MS-CLIENT-PRINCIPAL-ID",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Ms-Client-Principal-Id"
-            }
-          },
-          {
-            "name": "X-API-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Api-Key"
-            }
-          },
-          {
-            "name": "Authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "Authorization"
-            }
-          },
-          {
-            "name": "X-Forwarded-For",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "X-Forwarded-For"
-            }
-          },
-          {
-            "name": "User-Agent",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "title": "User-Agent"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
               }
             }
           }
@@ -6287,7 +6172,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EventsResponse"
+                }
               }
             }
           },
@@ -6585,7 +6472,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/IngestFailuresResponse"
+                }
               }
             }
           },
@@ -6701,6 +6590,108 @@
               "application/json": {
                 "schema": {}
               }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/stream": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Stream Changes",
+        "description": "Server-sent events that say when new data has been stored.\n\nEvents: `hello` on connect, `change` when a device report has been\ncommitted, and `ping` as a heartbeat. None of them carries data; fetch it\nfrom the read endpoints. The stream ends after a few minutes and the client\nis expected to reconnect. Returns 404 unless `EVENT_STREAM_ENABLED=true`.",
+        "operationId": "stream_changes_api_v1_events_stream_get",
+        "parameters": [
+          {
+            "name": "X-API-PASSPHRASE",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Api-Passphrase"
+            }
+          },
+          {
+            "name": "X-Client-Passphrase",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Client-Passphrase"
+            }
+          },
+          {
+            "name": "X-Internal-Secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Internal-Secret"
+            }
+          },
+          {
+            "name": "X-MS-CLIENT-PRINCIPAL-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Ms-Client-Principal-Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Forwarded-For",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "X-Forwarded-For"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
             }
           },
           "422": {
@@ -8518,7 +8509,7 @@
           "settings"
         ],
         "summary": "Get Settings",
-        "description": "Return the org-scoped settings document.\n\nWhen no document exists yet, returns ``{\"exists\": false, \"value\": null}`` so\nthe client can trigger first-time onboarding.",
+        "description": "Return the org-scoped settings document.\n\nWhen no document exists yet, returns ``{\"exists\": false, \"value\": null}`` so\nthe client can trigger first-time onboarding.\n\n``installs`` says whether to show the Installs section: ``setting`` is\n``general.showInstalls`` from the document (``auto``, ``on`` or ``off``),\n``hasData`` is whether any computer has reported Munki or Cimian, and\n``show`` is the result.",
         "operationId": "get_settings_api_v1_settings_get",
         "parameters": [
           {
@@ -8599,7 +8590,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsResponse"
+                }
               }
             }
           },
@@ -8621,7 +8614,7 @@
           "settings"
         ],
         "summary": "Put Settings",
-        "description": "Replace the org-scoped settings document.\n\nRestricted to internal-service callers (the Next.js proxy, which enforces the\nadmin role). The fleet passphrase and managed identities cannot reach this.",
+        "description": "Replace the org-scoped settings document.\n\nNeeds an admin. The fleet passphrase and managed identities cannot reach this.",
         "operationId": "put_settings_api_v1_settings_put",
         "parameters": [
           {
@@ -8742,7 +8735,7 @@
           "settings"
         ],
         "summary": "Discover Inventory Keys",
-        "description": "Discover the inventory keys present across the fleet, with sample values.\n\nRestricted to internal-service callers (the admin-gated proxy), since the\nsample values can expose inventory data. Powers the onboarding wizard's\nfield-mapping step so admins can map whatever keys their Inventory.yaml emits.",
+        "description": "Discover the inventory keys present across the fleet, with sample values.\n\nNeeds an admin, since the sample values can expose inventory data. Powers the onboarding wizard's\nfield-mapping step so admins can map whatever keys their Inventory.yaml emits.",
         "operationId": "discover_inventory_keys_api_v1_settings_inventory_discover_get",
         "parameters": [
           {
@@ -9197,7 +9190,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigResponse"
+                }
               }
             }
           }
@@ -13225,6 +13220,26 @@
   },
   "components": {
     "schemas": {
+      "AuthConfigResponse": {
+        "properties": {
+          "credentials": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Credentials"
+          },
+          "oidc": {
+            "$ref": "#/components/schemas/OidcConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "credentials",
+          "oidc"
+        ],
+        "title": "AuthConfigResponse"
+      },
       "CreateApiKey": {
         "properties": {
           "client_id": {
@@ -13334,6 +13349,28 @@
               }
             ],
             "title": "Status"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivedat"
           },
           "assetTag": {
             "anyOf": [
@@ -13513,6 +13550,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/InventorySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkSummary"
               },
               {
                 "type": "null"
@@ -13734,6 +13781,163 @@
         "title": "DevicesResponse",
         "description": "Response model for bulk devices endpoint."
       },
+      "EventsResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/FleetEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "totalEvents": {
+            "type": "integer",
+            "title": "Totalevents"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "events",
+          "total",
+          "totalEvents",
+          "count",
+          "limit",
+          "offset"
+        ],
+        "title": "EventsResponse"
+      },
+      "FleetEvent": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "deviceName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devicename"
+          },
+          "assetTag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assettag"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "serialNumber": {
+            "type": "string",
+            "title": "Serialnumber"
+          },
+          "eventType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eventtype"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "device",
+          "serialNumber"
+        ],
+        "title": "FleetEvent"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -13761,6 +13965,10 @@
             "type": "string",
             "title": "Database"
           },
+          "migrations": {
+            "type": "string",
+            "title": "Migrations"
+          },
           "version": {
             "type": "string",
             "title": "Version"
@@ -13776,10 +13984,325 @@
           "status",
           "timestamp",
           "database",
+          "migrations",
           "version"
         ],
         "title": "HealthResponse",
         "description": "Response from /api/health."
+      },
+      "IngestFailure": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          },
+          "failureType": {
+            "type": "string",
+            "title": "Failuretype"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "statusCode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statuscode"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "rejected",
+              "retried",
+              "accepted"
+            ],
+            "title": "Outcome"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint"
+          },
+          "clientIp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientip"
+          },
+          "userAgent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Useragent"
+          },
+          "serialNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serialnumber"
+          },
+          "deviceUuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deviceuuid"
+          },
+          "deviceName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devicename"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "clientVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "failureType",
+          "reason",
+          "outcome"
+        ],
+        "title": "IngestFailure"
+      },
+      "IngestFailureCounts": {
+        "properties": {
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "retried": {
+            "type": "integer",
+            "title": "Retried"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rejected",
+          "retried",
+          "accepted"
+        ],
+        "title": "IngestFailureCounts"
+      },
+      "IngestFailureReason": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "devices": {
+            "type": "integer",
+            "title": "Devices"
+          },
+          "lastSeen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastseen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "count",
+          "devices"
+        ],
+        "title": "IngestFailureReason"
+      },
+      "IngestFailuresResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/IngestFailure"
+            },
+            "type": "array",
+            "title": "Failures"
+          },
+          "summary": {
+            "items": {
+              "$ref": "#/components/schemas/IngestFailureReason"
+            },
+            "type": "array",
+            "title": "Summary"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "rejected",
+              "retried",
+              "accepted",
+              "all"
+            ],
+            "title": "Outcome"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/IngestFailureCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "failures",
+          "summary",
+          "total",
+          "count",
+          "limit",
+          "offset",
+          "hours",
+          "outcome",
+          "counts"
+        ],
+        "title": "IngestFailuresResponse"
+      },
+      "InstallsVisibility": {
+        "properties": {
+          "setting": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "title": "Setting"
+          },
+          "hasData": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasdata"
+          },
+          "show": {
+            "type": "boolean",
+            "title": "Show"
+          }
+        },
+        "type": "object",
+        "required": [
+          "setting",
+          "show"
+        ],
+        "title": "InstallsVisibility"
       },
       "InventoryStateEntry": {
         "properties": {
@@ -13968,6 +14491,126 @@
         "type": "object",
         "title": "InventorySummary",
         "description": "Trimmed inventory data returned in bulk responses."
+      },
+      "NetworkSummary": {
+        "properties": {
+          "hostname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostname"
+          }
+        },
+        "type": "object",
+        "title": "NetworkSummary",
+        "description": "Trimmed network data returned in bulk responses."
+      },
+      "OidcConfig": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "issuers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issuers"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "audiences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audiences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "issuers",
+          "audiences"
+        ],
+        "title": "OidcConfig"
+      },
+      "SettingsResponse": {
+        "properties": {
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "title": "Schemaversion"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedby"
+          },
+          "installs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstallsVisibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "exists",
+          "schemaVersion"
+        ],
+        "title": "SettingsResponse"
       },
       "SystemModule": {
         "properties": {
