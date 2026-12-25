@@ -78,10 +78,10 @@ Certificates across the fleet (`--status` is `all`, `valid`, `expired` or `expir
 reportmateutil certificates --search "MS-Organization" --status expiring
 ```
 
-Sweep one tool's log tails across every device. Levels default to error and warning; `--summary` folds the same fault on many devices into one pattern:
+Sweep one tool's log tails across every device. The tool is a log root: `installs` (Munki on Mac, Cimian on Windows), `bootstrap`, `reports`, `state`, `encryption`, `users`, `utilities`, `notifications`, `mdm` or `installer`. Levels default to error and warning; `--summary` folds the same fault on many devices into one pattern:
 
 ```
-reportmateutil logs munki --levels error --grep "timed out" --summary
+reportmateutil logs installs --levels error --grep "timed out" --summary
 ```
 
 Every dashboard insight card, one card by name, the most-used apps, and the devices behind one tool's errors:
@@ -185,7 +185,7 @@ reportmateutil device C00EXAMPLE001 events --limit 20 --type error
 ```
 
 ```
-reportmateutil device C00EXAMPLE001 log munki
+reportmateutil device C00EXAMPLE001 log installs
 ```
 
 ```

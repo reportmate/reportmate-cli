@@ -102,9 +102,10 @@ pub enum Command {
     /// Inventory state (checked out, storage, decommissioning) per device
     #[command(subcommand)]
     InventoryState(InventoryStateCommand),
-    /// Sweep one tool's log tails across the fleet (e.g. munki, cimian)
+    /// Sweep one tool's log tails across the fleet
     Logs {
-        /// Log root / tool name as reported by the management module
+        /// Log root: installs (Munki/Cimian), bootstrap, reports, state, encryption,
+        /// users, utilities, notifications, mdm or installer
         tool: String,
         /// Comma-separated levels: error, warning, info, debug (default error,warning)
         #[arg(long)]
@@ -242,9 +243,10 @@ pub enum DeviceCommand {
     },
     /// Managed-software (Munki/Cimian) install log
     InstallsLog,
-    /// Log tail for one tool root (e.g. munki, cimian, intune)
+    /// Log tail for one tool root
     Log {
-        /// Tool / log root name
+        /// Log root: installs (Munki/Cimian), bootstrap, reports, state, encryption,
+        /// users, utilities, notifications, mdm or installer
         tool: String,
     },
     /// Application usage history for this device
