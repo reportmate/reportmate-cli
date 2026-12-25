@@ -858,25 +858,49 @@ fn every_query_parameter_has_a_flag() {
 /// The log root keys the API serves: the `Managed <Tool>` directory names, plus
 /// `mdm` and `installer`.
 const LOG_ROOTS: &[&str] = &[
-    "installs", "bootstrap", "reports", "state", "encryption", "users", "utilities",
-    "notifications", "mdm", "installer",
+    "installs",
+    "bootstrap",
+    "reports",
+    "state",
+    "encryption",
+    "users",
+    "utilities",
+    "notifications",
+    "mdm",
+    "installer",
 ];
 
 fn help(args: &[&str]) -> String {
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_reportmateutil")).args(args).output().unwrap();
-    assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_reportmateutil"))
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8(out.stdout).unwrap()
 }
 
 #[test]
 fn log_help_and_readme_name_real_log_roots() {
-    for args in [&["logs", "--help"][..], &["device", "SER1", "log", "--help"][..]] {
+    for args in [
+        &["logs", "--help"][..],
+        &["device", "SER1", "log", "--help"][..],
+    ] {
         let text = help(args);
         for root in LOG_ROOTS {
-            assert!(text.contains(root), "{args:?} help does not name the {root} root:\n{text}");
+            assert!(
+                text.contains(root),
+                "{args:?} help does not name the {root} root:\n{text}"
+            );
         }
         for wrong in ["e.g. munki", "cimian, intune"] {
-            assert!(!text.contains(wrong), "{args:?} help names {wrong}, which is not a root:\n{text}");
+            assert!(
+                !text.contains(wrong),
+                "{args:?} help names {wrong}, which is not a root:\n{text}"
+            );
         }
     }
     for line in include_str!("../README.md").lines() {
@@ -886,6 +910,9 @@ fn log_help_and_readme_name_real_log_roots() {
             ["reportmateutil", "device", _, "log", tool, ..] => tool,
             _ => continue,
         };
-        assert!(LOG_ROOTS.contains(tool), "README example names an unknown log root: {line}");
+        assert!(
+            LOG_ROOTS.contains(tool),
+            "README example names an unknown log root: {line}"
+        );
     }
 }
