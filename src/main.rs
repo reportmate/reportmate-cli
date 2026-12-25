@@ -328,11 +328,6 @@ async fn main() -> Result<()> {
             let text = client.get_text("/api/v1/metrics").await?;
             output::print_text(&text);
         }
-        Command::Negotiate { device } => {
-            let q = Query::new().set("device", device);
-            let data = client.get(&q.path("/api/v1/negotiate")).await?;
-            output::print_json(&data);
-        }
         Command::Archive { serial } => {
             device(&client, &serial, Some(DeviceCommand::Archive)).await?
         }

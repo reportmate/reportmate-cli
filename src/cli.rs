@@ -178,12 +178,6 @@ pub enum Command {
     AuthConfig,
     /// Prometheus metrics exposition (text)
     Metrics,
-    /// Real-time (SignalR / Web PubSub) negotiate: connection URL and token
-    Negotiate {
-        /// Client identity to negotiate as
-        #[arg(long, default_value = "dashboard")]
-        device: String,
-    },
     /// Archive a device (alias for `device SERIAL archive`)
     #[command(hide = true)]
     Archive { serial: String },

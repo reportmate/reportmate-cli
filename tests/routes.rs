@@ -345,7 +345,6 @@ const ROUTES: &[Route] = &[
     route!(["health", "--full"] => "GET" "/api/v1/health" as "/api/v1/health"),
     route!(["auth-config"] => "GET" "/api/v1/auth/config" as "/api/v1/auth/config"),
     route!(["metrics"] => "GET" "/api/v1/metrics" as "/api/v1/metrics"),
-    route!(["negotiate", "--device", "cli"] => "GET" "/api/v1/negotiate?device=cli" as "/api/v1/negotiate"),
     // API keys
     route!(["api-keys", "list"] => "GET" "/api/v1/admin/api-keys" as "/api/v1/admin/api-keys"),
     route!(["api-keys", "create", "ci", "--scope", "read", "--scope", "admin"] => "POST" "/api/v1/admin/api-keys" as "/api/v1/admin/api-keys"),
@@ -420,6 +419,10 @@ fn every_command_sends_the_documented_request() {
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
+/// Operations that get no command. The change stream stays open and carries no
+/// data, so there is nothing to print.
+const NO_COMMAND: &[(&str, &str)] = &[("GET", "/api/v1/events/stream")];
+
 #[test]
 fn every_api_operation_has_a_command() {
     let spec: serde_json::Value =
@@ -436,6 +439,9 @@ fn every_api_operation_has_a_command() {
         .iter()
         .map(|r| (r.method.to_string(), r.template.to_string()))
         .collect();
+    for (method, path) in NO_COMMAND {
+        spec_ops.remove(&(method.to_string(), path.to_string()));
+    }
     let not_in_spec: BTreeSet<(String, String)> = NOT_IN_SPEC
         .iter()
         .map(|(m, p)| (m.to_string(), p.to_string()))
