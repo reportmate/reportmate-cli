@@ -412,6 +412,8 @@ The CLI is a thin client over the ReportMate REST API (`/api/v1/*`). It is inten
 
 Development guide: [wiki](wiki/README.md)
 
+The [wiki](https://github.com/reportmate/reportmate-cli/wiki) is published from the [`wiki/`](wiki) folder. Change a page there by pull request; edits made directly on the wiki are overwritten.
+
 ## Contract tests
 
 `cargo test` runs two guards beyond the unit tests. `tests/routes.rs` starts a recording mock of the API and runs every command against it, asserting the exact method, path and query each one sends. The same table names the OpenAPI operation each command implements, and a parity test checks it against `tests/openapi.json`, which is generated from the API repository's own source by the `openapi-sync` workflow (weekly, or on demand). A route or a query parameter added to the API fails the suite until the CLI can send it. The sync workflow runs the same suite against the new spec and fails when there is a gap, because checks on a pull request opened by a workflow wait for approval.
